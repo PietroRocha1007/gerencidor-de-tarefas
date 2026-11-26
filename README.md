@@ -53,3 +53,8 @@ Este repositório está em constante evolução, acompanhando meu aprendizado em
 - Aprender orientação a objetos.
 
 Desenvolvido durante minha jornada de aprendizado em Python.
+
+
+## Aprendizado
+
+Atualmente estou estudando Python, lógica de programação e Git, desenvolvendo projetos práticos para aprimorar minhas habilidades.
