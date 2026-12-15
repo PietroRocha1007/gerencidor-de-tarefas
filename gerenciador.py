@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, date
 
 tarefas = []
 
@@ -14,9 +15,10 @@ def mostrar_menu():
     print("  [1] Adicionar tarefa")
     print("  [2] Mostrar tarefas")
     print("  [3] Buscar tarefa")
-    print("  [4] Concluir tarefa")
-    print("  [5] Excluir tarefa")
-    print("  [6] Sair")
+    print("  [4] Verificar o prazo da tarefa")   
+    print("  [5] Concluir tarefa")
+    print("  [6] Excluir tarefa")
+    print("  [7 ] Sair")
     print("-" * 50)
 
 def carregar_tarefas():
@@ -41,7 +43,21 @@ def adicionar_tarefa():
         print("! Status inválido. A tarefa será adicionada como 'Pendente'.")
         tarefas_status = "Pendente"
 
-    tarefa = {"nome": tarefas_nome, "status": tarefas_status}
+    while True:
+     prazo = input(">> Digite o prazo (DD/MM/AAAA): ").strip()
+
+     try:
+        prazo_data = datetime.strptime(prazo, "%d/%m/%Y").date()
+        break
+
+     except ValueError:
+        print("! Data inválida. Digite novamente.")
+
+    tarefa = {
+        "nome": tarefas_nome,
+        "status": tarefas_status,
+        "prazo": prazo
+    }
     tarefas.append(tarefa)
     salvar_tarefas()
     print("-" * 50)
@@ -56,9 +72,9 @@ def mostrar_tarefas():
         return
 
     for i, tarefa in enumerate(tarefas, start=1):
-        print(f"  {i:02} | Nome: {tarefa['nome']} | Status: {tarefa['status']}")
-    print("-" * 50)
+     situacao = verificar_prazo(tarefa)
 
+    print(f"  {i:02} | Nome: {tarefa['nome']} | Status: {tarefa['status']} | Prazo: {situacao}")
 
 def buscar_tarefa():
     if not tarefas:
@@ -75,6 +91,27 @@ def buscar_tarefa():
             print("-" * 50)
             return
     print("! Tarefa não encontrada.")
+
+def verificar_prazo(tarefa):
+   if not tarefa["prazo"]:
+        return "Sem prazo definido"
+   
+   prazo = datetime.strptime(tarefa["prazo"], "%d/%m/%Y").date()
+   hoje = date.today()
+
+   diferenca = (prazo - hoje).days
+
+   if tarefa["status"] == "Concluída":
+        return "Concluída"
+
+   elif diferenca < 0:
+        return f"Atrasada há {abs(diferenca)} dias"
+
+   elif diferenca == 0:
+        return "Vence hoje!"
+   else:
+        return f"No prazo: faltam {diferenca} dias"
+
 
 
 def concluir_tarefa():
@@ -119,16 +156,17 @@ while True:
     elif opcao == "3":
         buscar_tarefa()
     elif opcao == "4":
-        concluir_tarefa()
+        verificar_prazo()
     elif opcao == "5":
-        excluir_tarefa()
+        concluir_tarefa()
     elif opcao == "6":
+        excluir_tarefa()
+    elif opcao == "7":
         print("\n" + "=" * 50)
         print("  Encerrando o programa. Até logo!")
         print("=" * 50)
         break
     else:
-        print("! Opção inválida. Escolha uma opção de 1 a 6.")
+        print("! Opção inválida. Escolha uma opção de 1 a 7.")
 
 
-# Aprendendo Git na prática
