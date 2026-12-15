@@ -14,6 +14,8 @@ Sistema para organizar tarefas do dia a dia.
 - Pesquisar tarefas.
 - Marcar tarefas como concluídas.
 - Excluir tarefas.
+- Acompanhar prazos próximos (até 3 dias) e tarefas atrasadas em um painel visual.
+- Usar o gerenciador por uma interface web com Streamlit.
 - Salvar informações em arquivo JSON.
 
 ### 2. Sistema de Estoque
