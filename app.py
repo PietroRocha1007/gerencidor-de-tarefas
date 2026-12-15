@@ -110,16 +110,23 @@ for tarefa in tarefas:
 
 st.subheader("Alertas de prazo")
 if atrasadas_lista:
-    detalhes = ", ".join(
-        f"{tarefa['nome']} (prazo {tarefa['prazo']})" for tarefa in atrasadas_lista
+    detalhes = "\n".join(
+        f"- **{tarefa['nome']}** — prazo {tarefa['prazo']}"
+        for tarefa in atrasadas_lista
     )
-    st.error(f"Tarefas atrasadas: {detalhes}", icon=":material/event_busy:")
+    st.error(
+        detalhes,
+        title="Tarefas atrasadas",
+        icon=":material/event_busy:",
+    )
 if proximas_lista:
-    detalhes = ", ".join(
-        f"{tarefa['nome']} (prazo {tarefa['prazo']})" for tarefa in proximas_lista
+    detalhes = "\n".join(
+        f"- **{tarefa['nome']}** — prazo {tarefa['prazo']}"
+        for tarefa in proximas_lista
     )
     st.warning(
-        f"Tarefas com vencimento nos próximos {DIAS_ALERTA} dias: {detalhes}",
+        detalhes,
+        title=f"Vencimentos nos próximos {DIAS_ALERTA} dias",
         icon=":material/schedule:",
     )
 if not atrasadas_lista and not proximas_lista:

@@ -87,6 +87,11 @@ class TaskManagerAppTests(unittest.TestCase):
                     "prazo": (date.today() + timedelta(days=3)).strftime("%d/%m/%Y"),
                 },
                 {
+                    "nome": "Prazo próximo 2",
+                    "status": "Pendente",
+                    "prazo": (date.today() + timedelta(days=1)).strftime("%d/%m/%Y"),
+                },
+                {
                     "nome": "Prazo distante",
                     "status": "Pendente",
                     "prazo": (date.today() + timedelta(days=4)).strftime("%d/%m/%Y"),
@@ -95,6 +100,11 @@ class TaskManagerAppTests(unittest.TestCase):
                     "nome": "Prazo vencido",
                     "status": "Pendente",
                     "prazo": (date.today() - timedelta(days=1)).strftime("%d/%m/%Y"),
+                },
+                {
+                    "nome": "Prazo vencido 2",
+                    "status": "Pendente",
+                    "prazo": (date.today() - timedelta(days=2)).strftime("%d/%m/%Y"),
                 },
                 {
                     "nome": "Tarefa concluída",
@@ -108,9 +118,13 @@ class TaskManagerAppTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(len(app.warning), 1)
         self.assertIn("Prazo próximo", app.warning[0].value)
+        self.assertIn("Prazo próximo 2", app.warning[0].value)
+        self.assertEqual(app.warning[0].value.count("\n"), 1)
         self.assertNotIn("Prazo distante", app.warning[0].value)
         self.assertEqual(len(app.error), 1)
         self.assertIn("Prazo vencido", app.error[0].value)
+        self.assertIn("Prazo vencido 2", app.error[0].value)
+        self.assertEqual(app.error[0].value.count("\n"), 1)
         self.assertNotIn("Tarefa concluída", app.error[0].value)
         self.assertEqual(len(app.echarts_chart), 2)
         status_chart = app.echarts_chart[0].spec
@@ -119,7 +133,7 @@ class TaskManagerAppTests(unittest.TestCase):
         self.assertEqual(
             status_chart["series"][0]["data"],
             [
-                {"name": "Pendentes", "value": 3},
+                {"name": "Pendentes", "value": 5},
                 {"name": "Concluídas", "value": 1},
             ],
         )
@@ -130,7 +144,7 @@ class TaskManagerAppTests(unittest.TestCase):
             deadline_chart["yAxis"]["data"],
             ["Atrasadas", "Vencem em até 3 dias", "No prazo", "Sem prazo"],
         )
-        self.assertEqual(deadline_chart["series"][0]["data"], [1, 1, 1, 0])
+        self.assertEqual(deadline_chart["series"][0]["data"], [2, 2, 1, 0])
 
 
 if __name__ == "__main__":
