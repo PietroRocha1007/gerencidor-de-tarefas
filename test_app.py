@@ -1,9 +1,12 @@
 import json
 import os
+import sys
 import tempfile
+import types
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 
 from streamlit.testing.v1 import AppTest
 
@@ -16,10 +19,32 @@ class TaskManagerAppTests(unittest.TestCase):
         self.previous_directory = os.getcwd()
         self.temporary_directory = tempfile.TemporaryDirectory()
         os.chdir(self.temporary_directory.name)
+        self.auth_module = types.ModuleType("autenticacao")
+        self.auth_module.cadastrar_usuario = Mock()
+        self.auth_module.fazer_login = Mock(
+            return_value=types.SimpleNamespace(
+                session=types.SimpleNamespace(access_token="test-token")
+            )
+        )
+        self.auth_module.fazer_logout = Mock()
+        self.previous_auth_module = sys.modules.get("autenticacao")
+        sys.modules["autenticacao"] = self.auth_module
 
     def tearDown(self):
+        if self.previous_auth_module is None:
+            del sys.modules["autenticacao"]
+        else:
+            sys.modules["autenticacao"] = self.previous_auth_module
         os.chdir(self.previous_directory)
         self.temporary_directory.cleanup()
+
+    def run_app(self, authenticated=True):
+        app = AppTest.from_file(str(APP_PATH))
+        if authenticated:
+            app.session_state["sessao_autenticacao"] = types.SimpleNamespace(
+                access_token="test-token"
+            )
+        return app.run()
 
     def save_tasks(self, tasks):
         Path("tarefas.json").write_text(
@@ -31,7 +56,7 @@ class TaskManagerAppTests(unittest.TestCase):
         return json.loads(Path("tarefas.json").read_text(encoding="utf-8"))
 
     def test_adds_task_and_saves_it_to_json(self):
-        app = AppTest.from_file(str(APP_PATH)).run()
+        app = self.run_app()
         prazo = date.today() + timedelta(days=2)
         app.text_input(key="nome_nova_tarefa").set_value("Estudar Python")
         app.date_input(key="prazo_nova_tarefa").set_value(prazo)
@@ -64,7 +89,7 @@ class TaskManagerAppTests(unittest.TestCase):
                 },
             ]
         )
-        app = AppTest.from_file(str(APP_PATH)).run()
+        app = self.run_app()
         app.text_input(key="buscar_tarefa").set_value("alpha").run()
 
         self.assertFalse(app.exception)
@@ -113,7 +138,7 @@ class TaskManagerAppTests(unittest.TestCase):
                 },
             ]
         )
-        app = AppTest.from_file(str(APP_PATH)).run()
+        app = self.run_app()
 
         self.assertFalse(app.exception)
         self.assertEqual(len(app.warning), 1)
@@ -145,6 +170,75 @@ class TaskManagerAppTests(unittest.TestCase):
             ["Atrasadas", "Vencem em até 3 dias", "No prazo", "Sem prazo"],
         )
         self.assertEqual(deadline_chart["series"][0]["data"], [2, 2, 1, 0])
+
+    def test_requires_authentication_before_showing_task_manager(self):
+        app = self.run_app(authenticated=False)
+
+        self.assertFalse(app.exception)
+        self.assertEqual([tab.label for tab in app.tabs], ["Login", "Cadastro"])
+        self.assertFalse(
+            any(widget.key == "nome_nova_tarefa" for widget in app.text_input)
+        )
+
+    def test_rejects_mismatched_and_short_registration_passwords(self):
+        app = self.run_app(authenticated=False)
+        app.text_input(key="email_cadastro").set_value("pessoa@example.com")
+        app.text_input(key="senha_cadastro").set_value("senha123")
+        app.text_input(key="confirmar_senha").set_value("senha456")
+        app.form_submit_button(key="cadastrar").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertIn("As senhas não coincidem.", app.warning[0].value)
+        self.auth_module.cadastrar_usuario.assert_not_called()
+
+        app.text_input(key="senha_cadastro").set_value("12345")
+        app.text_input(key="confirmar_senha").set_value("12345")
+        app.form_submit_button(key="cadastrar").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertIn("pelo menos 6 caracteres", app.warning[0].value)
+        self.auth_module.cadastrar_usuario.assert_not_called()
+
+    def test_registration_reports_email_confirmation_requirement(self):
+        self.auth_module.cadastrar_usuario.return_value = types.SimpleNamespace(
+            session=None
+        )
+        app = self.run_app(authenticated=False)
+        app.text_input(key="email_cadastro").set_value("pessoa@example.com")
+        app.text_input(key="senha_cadastro").set_value("senha123")
+        app.text_input(key="confirmar_senha").set_value("senha123")
+        app.form_submit_button(key="cadastrar").click().run()
+
+        self.assertFalse(app.exception)
+        self.auth_module.cadastrar_usuario.assert_called_once_with(
+            "pessoa@example.com",
+            "senha123",
+        )
+        self.assertIn("Confirme seu e-mail", app.success[0].value)
+
+    def test_login_stores_session_and_logout_ends_it(self):
+        app = self.run_app(authenticated=False)
+        app.text_input(key="email_login").set_value("pessoa@example.com")
+        app.text_input(key="senha_login").set_value("senha123")
+        app.form_submit_button(key="entrar").click().run()
+
+        self.assertFalse(app.exception)
+        self.auth_module.fazer_login.assert_called_once_with(
+            "pessoa@example.com",
+            "senha123",
+        )
+        self.assertEqual(
+            app.session_state["sessao_autenticacao"].access_token,
+            "test-token",
+        )
+        self.assertTrue(app.text_input(key="nome_nova_tarefa"))
+
+        app.button(key="sair").click().run()
+
+        self.assertFalse(app.exception)
+        self.auth_module.fazer_logout.assert_called_once_with()
+        self.assertIsNone(app.session_state.get("sessao_autenticacao"))
+        self.assertTrue(app.tabs)
 
 
 if __name__ == "__main__":

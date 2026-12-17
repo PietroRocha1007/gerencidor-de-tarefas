@@ -1,12 +1,16 @@
 import json
+import logging
 from datetime import date, datetime
 
 import pandas as pd
 import streamlit as st
+from supabase_auth.errors import AuthApiError
 
+from autenticacao import cadastrar_usuario, fazer_login, fazer_logout
 from gerenciador import verificar_prazo
 
 
+LOGGER = logging.getLogger(__name__)
 ARQUIVO_TAREFAS = "tarefas.json"
 DIAS_ALERTA = 3
 
@@ -32,6 +36,85 @@ def salvar_tarefas(tarefas):
 
 st.title("Gerenciador de tarefas", icon=":material/checklist:")
 st.write("Acompanhe suas tarefas e seus prazos.")
+
+if st.session_state.get("sessao_autenticacao") is None:
+    aba_login, aba_cadastro = st.tabs(["Login", "Cadastro"])
+
+    with aba_login:
+        with st.form("form_login", clear_on_submit=True):
+            email_login = st.text_input("E-mail", key="email_login")
+            senha_login = st.text_input(
+                "Senha",
+                type="password",
+                key="senha_login",
+            )
+            entrar = st.form_submit_button(
+                "Entrar",
+                type="primary",
+                key="entrar",
+            )
+
+        if entrar:
+            try:
+                resposta = fazer_login(email_login.strip(), senha_login)
+            except AuthApiError as erro:
+                LOGGER.exception("Supabase login failed.")
+                if erro.code == "invalid_credentials":
+                    st.error("E-mail ou senha incorretos.")
+                else:
+                    st.error("Não foi possível fazer login. Tente novamente.")
+            except Exception:
+                LOGGER.exception("Unexpected error during Supabase login.")
+                st.error("Não foi possível fazer login. Tente novamente.")
+            else:
+                if resposta.session is None:
+                    st.error("E-mail ou senha incorretos.")
+                else:
+                    st.session_state["sessao_autenticacao"] = resposta.session
+
+    with aba_cadastro:
+        with st.form("form_cadastro", clear_on_submit=True):
+            email_cadastro = st.text_input("E-mail", key="email_cadastro")
+            senha_cadastro = st.text_input(
+                "Senha",
+                type="password",
+                key="senha_cadastro",
+            )
+            confirmar_senha = st.text_input(
+                "Confirme a senha",
+                type="password",
+                key="confirmar_senha",
+            )
+            cadastrar = st.form_submit_button(
+                "Cadastrar",
+                type="primary",
+                key="cadastrar",
+            )
+
+        if cadastrar:
+            if senha_cadastro != confirmar_senha:
+                st.warning("As senhas não coincidem.")
+            elif len(senha_cadastro) < 6:
+                st.warning("A senha deve ter pelo menos 6 caracteres.")
+            else:
+                resposta = cadastrar_usuario(email_cadastro.strip(), senha_cadastro)
+                if resposta.session is None:
+                    st.success(
+                        "Cadastro realizado. Confirme seu e-mail para entrar."
+                    )
+                else:
+                    st.success(
+                        "Cadastro realizado. Você já pode entrar sem confirmar o e-mail."
+                    )
+
+if st.session_state.get("sessao_autenticacao") is None:
+    st.stop()
+
+with st.sidebar:
+    if st.button("Sair", key="sair"):
+        fazer_logout()
+        del st.session_state["sessao_autenticacao"]
+        st.rerun()
 
 if "mensagem_sucesso" in st.session_state:
     st.success(st.session_state.pop("mensagem_sucesso"))
