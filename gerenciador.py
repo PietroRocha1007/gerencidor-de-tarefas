@@ -144,8 +144,9 @@ def excluir_tarefa():
     print("! Tarefa não encontrada.")
 
 
-carregar_tarefas()
-while True:
+if __name__ == "__main__":
+ carregar_tarefas()
+ while True:
     mostrar_menu()
     opcao = input("Escolha uma opção: ")
 
