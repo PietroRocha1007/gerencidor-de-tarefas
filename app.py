@@ -26,9 +26,6 @@ st.set_page_config(
 )
 
 
-st.title("Gerenciador de tarefas", icon=":material/checklist:")
-st.write("Acompanhe suas tarefas e seus prazos.")
-
 if "cliente_supabase" not in st.session_state:
     try:
         st.session_state["cliente_supabase"] = criar_cliente()
@@ -82,6 +79,7 @@ if st.session_state.get("sessao_autenticacao") is None:
                     st.error("E-mail ou senha incorretos.")
                 else:
                     st.session_state["sessao_autenticacao"] = resposta.session
+                    st.rerun()
 
     with aba_cadastro:
         with st.form("form_cadastro", clear_on_submit=True):
@@ -132,6 +130,9 @@ if st.session_state.get("sessao_autenticacao") is None:
 
 if st.session_state.get("sessao_autenticacao") is None:
     st.stop()
+
+st.title("Gerenciador de tarefas", icon=":material/checklist:")
+st.write("Acompanhe suas tarefas e seus prazos.")
 
 with st.sidebar:
     if st.button("Sair", key="sair"):

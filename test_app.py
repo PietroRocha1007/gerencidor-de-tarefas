@@ -282,6 +282,7 @@ class TaskManagerAppTests(unittest.TestCase):
 
         self.assertFalse(app.exception)
         self.assertEqual([tab.label for tab in app.tabs], ["Login", "Cadastro"])
+        self.assertFalse(app.title)
         self.assertFalse(
             any(widget.key == "nome_nova_tarefa" for widget in app.text_input)
         )
@@ -364,7 +365,15 @@ class TaskManagerAppTests(unittest.TestCase):
             app.session_state["sessao_autenticacao"].access_token,
             "test-token",
         )
+        self.assertFalse(app.tabs)
+        self.assertFalse(
+            any(widget.key in {"email_login", "senha_login"} for widget in app.text_input)
+        )
+        self.assertFalse(
+            any(button.key == "entrar" for button in app.form_submit_button)
+        )
         self.assertTrue(app.text_input(key="nome_nova_tarefa"))
+        self.assertTrue(app.button(key="sair"))
 
         app.button(key="sair").click().run()
 
@@ -372,6 +381,9 @@ class TaskManagerAppTests(unittest.TestCase):
         self.auth_module.fazer_logout.assert_called_once_with(cliente)
         self.assertIsNone(app.session_state.get("sessao_autenticacao"))
         self.assertTrue(app.tabs)
+        self.assertFalse(
+            any(widget.key == "nome_nova_tarefa" for widget in app.text_input)
+        )
 
     def test_each_streamlit_session_gets_a_different_supabase_client(self):
         first_app = self.run_app(authenticated=False)
@@ -449,6 +461,9 @@ class TaskManagerAppTests(unittest.TestCase):
         self.assertIsNot(app.session_state["cliente_supabase"], cliente_anterior)
         self.assertIn("encerrada localmente", app.error[0].value)
         self.assertTrue(app.tabs)
+        self.assertFalse(
+            any(widget.key == "nome_nova_tarefa" for widget in app.text_input)
+        )
 
     def test_two_users_keep_clients_auth_and_session_data_isolated(self):
         def login_with_client_session(client, email, password):
